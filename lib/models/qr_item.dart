@@ -6,6 +6,9 @@ class QrItem {
   String data;
   String caption;
   String folderId;
+
+  /// Порядок отображения внутри папки (меньше — выше).
+  int order;
   final DateTime createdAt;
 
   QrItem({
@@ -14,6 +17,7 @@ class QrItem {
     required this.data,
     this.caption = '',
     required this.folderId,
+    this.order = 0,
     DateTime? createdAt,
   }) : createdAt = createdAt ?? DateTime.now();
 
@@ -23,6 +27,7 @@ class QrItem {
         'data': data,
         'caption': caption,
         'folderId': folderId,
+        'order': order,
         'createdAt': createdAt.toIso8601String(),
       };
 
@@ -32,6 +37,7 @@ class QrItem {
         data: (json['data'] as String?) ?? '',
         caption: (json['caption'] as String?) ?? '',
         folderId: (json['folderId'] as String?) ?? '',
+        order: (json['order'] as int?) ?? 0,
         createdAt: DateTime.tryParse((json['createdAt'] as String?) ?? '') ??
             DateTime.now(),
       );
@@ -41,6 +47,7 @@ class QrItem {
     String? data,
     String? caption,
     String? folderId,
+    int? order,
   }) =>
       QrItem(
         id: id,
@@ -48,6 +55,7 @@ class QrItem {
         data: data ?? this.data,
         caption: caption ?? this.caption,
         folderId: folderId ?? this.folderId,
+        order: order ?? this.order,
         createdAt: createdAt,
       );
 }

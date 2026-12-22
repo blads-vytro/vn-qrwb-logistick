@@ -72,9 +72,15 @@ class Store extends ChangeNotifier {
     return list;
   }
 
-  List<QrItem> itemsForFolder(String folderId) =>
-      items.where((e) => e.folderId == folderId).toList()
-        ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+  List<QrItem> itemsForFolder(String folderId) {
+    final list = items.where((e) => e.folderId == folderId).toList();
+    list.sort((a, b) {
+      final byOrder = a.order.compareTo(b.order);
+      if (byOrder != 0) return byOrder;
+      return a.createdAt.compareTo(b.createdAt);
+    });
+    return list;
+  }
 
   Folder addFolder(String name, {String emoji = '📁'}) {
     final folder = Folder(
@@ -112,16 +118,32 @@ class Store extends ChangeNotifier {
     String caption = '',
     required String folderId,
   }) {
+    final nextOrder = itemsForFolder(folderId).length;
     final item = QrItem(
       id: _newId(),
       title: title,
       data: data,
       caption: caption,
       folderId: folderId,
+      order: nextOrder,
     );
     items.add(item);
     save();
     return item;
+  }
+
+  /// Меняет порядок QR-кодов внутри папки.
+  void reorderItems(String folderId, int oldIndex, int newIndex) {
+    final list = itemsForFolder(folderId);
+    if (oldIndex < 0 || oldIndex >= list.length) return;
+    if (newIndex > oldIndex) newIndex -= 1;
+    final moved = list.removeAt(oldIndex);
+    final clamped = newIndex.clamp(0, list.length);
+    list.insert(clamped, moved);
+    for (var i = 0; i < list.length; i++) {
+      list[i].order = i;
+    }
+    save();
   }
 
   void updateItem(QrItem item) {

@@ -4,6 +4,7 @@ import '../models/folder.dart';
 import '../services/store.dart';
 import '../widgets/badge_avatar.dart';
 import 'folder_screen.dart';
+import 'quick_qr_screen.dart';
 import 'scanner_screen.dart';
 import 'settings_screen.dart';
 
@@ -37,6 +38,13 @@ class HomeScreen extends StatelessWidget {
                 ),
               ),
             ],
+          ),
+          floatingActionButton: FloatingActionButton.extended(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const QuickQrScreen()),
+            ),
+            icon: const Icon(Icons.qr_code_2),
+            label: const Text('QR'),
           ),
           body: RefreshIndicator(
             onRefresh: store.save,

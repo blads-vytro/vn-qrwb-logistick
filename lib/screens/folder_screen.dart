@@ -38,10 +38,15 @@ class FolderScreen extends StatelessWidget {
               ? const Center(
                   child: Text('В этой папке пока нет QR-кодов'),
                 )
-              : ListView.builder(
+              : ReorderableListView.builder(
                   padding: const EdgeInsets.fromLTRB(8, 8, 8, 90),
                   itemCount: items.length,
-                  itemBuilder: (context, i) => _QrTile(item: items[i]),
+                  onReorder: (oldIndex, newIndex) =>
+                      store.reorderItems(folderId, oldIndex, newIndex),
+                  itemBuilder: (context, i) => _QrTile(
+                    key: ValueKey(items[i].id),
+                    item: items[i],
+                  ),
                 ),
         );
       },
@@ -58,7 +63,7 @@ class FolderScreen extends StatelessWidget {
 }
 
 class _QrTile extends StatelessWidget {
-  const _QrTile({required this.item});
+  const _QrTile({super.key, required this.item});
 
   final QrItem item;
 
