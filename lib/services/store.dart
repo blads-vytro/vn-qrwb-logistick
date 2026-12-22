@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import '../models/app_settings.dart';
 import '../models/folder.dart';
 import '../models/qr_item.dart';
+import 'photo_store.dart';
 
 /// Локальное хранилище приложения. Всё лежит в одном JSON-файле
 /// в документах приложения — интернет не требуется.
@@ -103,8 +104,26 @@ class Store extends ChangeNotifier {
   }
 
   void deleteFolder(String folderId) {
+    final removed = items.where((e) => e.folderId == folderId).toList();
     folders.removeWhere((f) => f.id == folderId);
     items.removeWhere((e) => e.folderId == folderId);
+    for (final e in removed) {
+      if (e.hasImage) PhotoStore.delete(e.imagePath);
+    }
+    save();
+  }
+
+  /// Меняет порядок папок (перетаскиванием на главном экране).
+  void reorderFolders(int oldIndex, int newIndex) {
+    final list = sortedFolders;
+    if (oldIndex < 0 || oldIndex >= list.length) return;
+    if (newIndex > oldIndex) newIndex -= 1;
+    final moved = list.removeAt(oldIndex);
+    final clamped = newIndex.clamp(0, list.length).toInt();
+    list.insert(clamped, moved);
+    for (var i = 0; i < list.length; i++) {
+      list[i].order = i;
+    }
     save();
   }
 
@@ -117,6 +136,7 @@ class Store extends ChangeNotifier {
     required String data,
     String caption = '',
     required String folderId,
+    String imagePath = '',
   }) {
     final nextOrder = itemsForFolder(folderId).length;
     final item = QrItem(
@@ -125,6 +145,7 @@ class Store extends ChangeNotifier {
       data: data,
       caption: caption,
       folderId: folderId,
+      imagePath: imagePath,
       order: nextOrder,
     );
     items.add(item);
@@ -155,7 +176,11 @@ class Store extends ChangeNotifier {
   }
 
   void deleteItem(String itemId) {
+    final removed = items.where((e) => e.id == itemId).toList();
     items.removeWhere((e) => e.id == itemId);
+    for (final e in removed) {
+      if (e.hasImage) PhotoStore.delete(e.imagePath);
+    }
     save();
   }
 

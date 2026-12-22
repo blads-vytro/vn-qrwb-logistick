@@ -48,44 +48,62 @@ class HomeScreen extends StatelessWidget {
           ),
           body: RefreshIndicator(
             onRefresh: store.save,
-            child: ListView(
-              children: [
-                BadgeAvatar(
-                  onEdit: () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => const SettingsScreen(focusBadge: true),
+            child: ReorderableListView.builder(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: EdgeInsets.zero,
+              header: Column(
+                children: [
+                  BadgeAvatar(
+                    onEdit: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const SettingsScreen(focusBadge: true),
+                      ),
                     ),
                   ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
-                  child: Row(
-                    children: [
-                      const Text(
-                        'Папки',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+                    child: Row(
+                      children: [
+                        const Text(
+                          'Папки',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
-                      ),
-                      const Spacer(),
-                      TextButton.icon(
-                        onPressed: () => _createFolder(context),
-                        icon: const Icon(Icons.create_new_folder_outlined),
-                        label: const Text('Папка'),
-                      ),
-                    ],
+                        const Spacer(),
+                        TextButton.icon(
+                          onPressed: () => _createFolder(context),
+                          icon: const Icon(Icons.create_new_folder_outlined),
+                          label: const Text('Папка'),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                if (folders.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.all(32),
-                    child: Center(child: Text('Пока нет папок')),
-                  )
-                else
-                  ...folders.map((f) => _FolderTile(folder: f)),
-                const SizedBox(height: 90),
-              ],
+                  if (folders.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.all(32),
+                      child: Center(child: Text('Пока нет папок')),
+                    )
+                  else
+                    const Padding(
+                      padding: EdgeInsets.only(bottom: 4),
+                      child: Text(
+                        'Долгое нажатие — изменить папку, '
+                        'перетаскивание — порядок',
+                        style: TextStyle(fontSize: 12),
+                      ),
+                    ),
+                ],
+              ),
+              footer: const SizedBox(height: 90),
+              itemCount: folders.length,
+              onReorder: (oldIndex, newIndex) =>
+                  store.reorderFolders(oldIndex, newIndex),
+              itemBuilder: (context, i) => _FolderTile(
+                key: ValueKey(folders[i].id),
+                folder: folders[i],
+              ),
             ),
           ),
         );
@@ -108,7 +126,7 @@ class HomeScreen extends StatelessWidget {
 }
 
 class _FolderTile extends StatelessWidget {
-  const _FolderTile({required this.folder});
+  const _FolderTile({super.key, required this.folder});
 
   final Folder folder;
 
@@ -164,6 +182,20 @@ class _FolderTile extends StatelessWidget {
               },
             ),
             ListTile(
+              leading: const Icon(Icons.emoji_emotions_outlined),
+              title: const Text('Изменить эмодзи'),
+              onTap: () async {
+                Navigator.pop(context);
+                final emoji = await showDialog<String>(
+                  context: context,
+                  builder: (_) => _EmojiDialog(initial: folder.emoji),
+                );
+                if (emoji != null && emoji.trim().isNotEmpty) {
+                  store.updateFolder(folder.copyWith(emoji: emoji.trim()));
+                }
+              },
+            ),
+            ListTile(
               leading: const Icon(Icons.delete_outline),
               title: const Text('Удалить папку и её QR-коды'),
               onTap: () {
@@ -212,6 +244,85 @@ class _TextInputDialogState extends State<_TextInputDialog> {
         autofocus: true,
         decoration: InputDecoration(hintText: widget.hint),
         onSubmitted: (v) => Navigator.pop(context, v),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Отмена'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, _controller.text),
+          child: const Text('Сохранить'),
+        ),
+      ],
+    );
+  }
+}
+
+/// Диалог выбора эмодзи для папки: набор популярных + ручной ввод.
+class _EmojiDialog extends StatefulWidget {
+  const _EmojiDialog({required this.initial});
+
+  final String initial;
+
+  @override
+  State<_EmojiDialog> createState() => _EmojiDialogState();
+}
+
+class _EmojiDialogState extends State<_EmojiDialog> {
+  static const List<String> _presets = [
+    '📁', '📦', '🚚', '🅿️', '🔀', '📊', '📦', '🗂️', '🚧', '🛒',
+    '🏭', '📌', '📍', '⭐', '🔥', '✅', '⚠️', '🔄', '📥', '📤',
+    '🧊', '❄️', '🌡️', '⚡', '🔧', '🛠️', '🚛', '🚜', '🏷️', '📝',
+  ];
+
+  late final TextEditingController _controller =
+      TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Эмодзи папки'),
+      content: SizedBox(
+        width: double.maxFinite,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Wrap(
+              spacing: 4,
+              runSpacing: 4,
+              children: _presets
+                  .map(
+                    (e) => InkWell(
+                      borderRadius: BorderRadius.circular(8),
+                      onTap: () => setState(() => _controller.text = e),
+                      child: Padding(
+                        padding: const EdgeInsets.all(6),
+                        child: Text(e, style: const TextStyle(fontSize: 26)),
+                      ),
+                    ),
+                  )
+                  .toList(),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _controller,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 26),
+              decoration: const InputDecoration(
+                labelText: 'Свой эмодзи',
+                border: OutlineInputBorder(),
+              ),
+              onSubmitted: (v) => Navigator.pop(context, v),
+            ),
+          ],
+        ),
       ),
       actions: [
         TextButton(

@@ -1,6 +1,10 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../models/qr_item.dart';
+import '../services/photo_store.dart';
 import '../services/store.dart';
 import '../widgets/demotivator_card.dart';
 
@@ -29,6 +33,9 @@ class _QrEditorScreenState extends State<QrEditorScreen> {
   late final TextEditingController _caption =
       TextEditingController(text: widget.item?.caption ?? '');
 
+  /// Путь к прикреплённому фото (пусто — фото нет).
+  late String _imagePath = widget.item?.imagePath ?? '';
+
   bool get _isEdit => widget.item != null;
 
   @override
@@ -37,6 +44,63 @@ class _QrEditorScreenState extends State<QrEditorScreen> {
     _data.dispose();
     _caption.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickPhoto(ImageSource source) async {
+    try {
+      final picked = await ImagePicker().pickImage(
+        source: source,
+        maxWidth: 1600,
+        maxHeight: 1600,
+        imageQuality: 85,
+      );
+      if (picked == null) return;
+      final saved = await PhotoStore.save(File(picked.path));
+      if (saved == null) return;
+      final old = _imagePath;
+      setState(() => _imagePath = saved);
+      if (old.isNotEmpty && old != saved) {
+        await PhotoStore.delete(old);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Не удалось выбрать фото: $e')),
+        );
+      }
+    }
+  }
+
+  Future<void> _choosePhotoSource() async {
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      builder: (_) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Выбрать из галереи'),
+              onTap: () => Navigator.pop(context, ImageSource.gallery),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: const Text('Сделать фото'),
+              onTap: () => Navigator.pop(context, ImageSource.camera),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (source != null) {
+      await _pickPhoto(source);
+    }
+  }
+
+  Future<void> _removePhoto() async {
+    final old = _imagePath;
+    setState(() => _imagePath = '');
+    await PhotoStore.delete(old);
   }
 
   @override
@@ -79,6 +143,44 @@ class _QrEditorScreenState extends State<QrEditorScreen> {
               border: OutlineInputBorder(),
             ),
             onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: 16),
+          const Text('Фотография',
+              style: TextStyle(fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          if (_imagePath.isNotEmpty && File(_imagePath).existsSync())
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Image.file(
+                  File(_imagePath),
+                  height: 200,
+                  width: double.infinity,
+                  fit: BoxFit.cover,
+                ),
+              ),
+            ),
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton.tonalIcon(
+                  onPressed: _choosePhotoSource,
+                  icon: const Icon(Icons.add_photo_alternate_outlined),
+                  label: Text(
+                    _imagePath.isEmpty ? 'Добавить фото' : 'Заменить фото',
+                  ),
+                ),
+              ),
+              if (_imagePath.isNotEmpty) ...[
+                const SizedBox(width: 12),
+                IconButton.outlined(
+                  tooltip: 'Удалить фото',
+                  onPressed: _removePhoto,
+                  icon: const Icon(Icons.delete_outline),
+                ),
+              ],
+            ],
           ),
           const SizedBox(height: 20),
           const Text('Предпросмотр',
@@ -123,6 +225,7 @@ class _QrEditorScreenState extends State<QrEditorScreen> {
         title: title,
         data: data,
         caption: caption,
+        imagePath: _imagePath,
       ));
     } else {
       store.addItem(
@@ -130,6 +233,7 @@ class _QrEditorScreenState extends State<QrEditorScreen> {
         data: data,
         caption: caption,
         folderId: widget.folderId,
+        imagePath: _imagePath,
       );
     }
     if (mounted) Navigator.pop(context);

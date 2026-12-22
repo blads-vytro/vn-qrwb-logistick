@@ -1,7 +1,11 @@
+import 'dart:io';
+
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../models/qr_item.dart';
+import '../services/photo_store.dart';
 import '../services/store.dart';
 import 'qr_detail_screen.dart';
 import 'qr_editor_screen.dart';
@@ -26,6 +30,14 @@ class FolderScreen extends StatelessWidget {
             title: Text(
               folder == null ? 'Папка' : '${folder.emoji}  ${folder.name}',
             ),
+            actions: [
+              if (folder != null)
+                IconButton(
+                  tooltip: 'Добавить фото',
+                  icon: const Icon(Icons.add_photo_alternate_outlined),
+                  onPressed: () => _addPhoto(context),
+                ),
+            ],
           ),
           floatingActionButton: folder == null
               ? null
@@ -60,6 +72,55 @@ class FolderScreen extends StatelessWidget {
       ),
     );
   }
+
+  /// Добавляет в папку элемент-фотографию (без QR-кода).
+  Future<void> _addPhoto(BuildContext context) async {
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      builder: (_) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Выбрать из галереи'),
+              onTap: () => Navigator.pop(context, ImageSource.gallery),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: const Text('Сделать фото'),
+              onTap: () => Navigator.pop(context, ImageSource.camera),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (source == null) return;
+
+    try {
+      final picked = await ImagePicker().pickImage(
+        source: source,
+        maxWidth: 1600,
+        maxHeight: 1600,
+        imageQuality: 85,
+      );
+      if (picked == null) return;
+      final saved = await PhotoStore.save(File(picked.path));
+      if (saved == null) return;
+      Store.instance.addItem(
+        title: 'Фото',
+        data: '',
+        folderId: folderId,
+        imagePath: saved,
+      );
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Не удалось добавить фото: $e')),
+        );
+      }
+    }
+  }
 }
 
 class _QrTile extends StatelessWidget {
@@ -71,10 +132,22 @@ class _QrTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final store = Store.instance;
     final empty = item.data.trim().isEmpty;
+    final hasPhoto =
+        item.imagePath.isNotEmpty && File(item.imagePath).existsSync();
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       child: ListTile(
-        leading: const Icon(Icons.qr_code_2_rounded, size: 34),
+        leading: hasPhoto
+            ? ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: Image.file(
+                  File(item.imagePath),
+                  width: 44,
+                  height: 44,
+                  fit: BoxFit.cover,
+                ),
+              )
+            : const Icon(Icons.qr_code_2_rounded, size: 34),
         title: Text(
           item.title.isEmpty ? '(без названия)' : item.title,
           style: const TextStyle(fontWeight: FontWeight.w600),

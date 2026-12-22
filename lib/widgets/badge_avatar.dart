@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 import '../services/store.dart';
@@ -36,13 +38,10 @@ class _BadgeAvatarState extends State<BadgeAvatar>
               children: [
                 GestureDetector(
                   onTap: () => setState(() => _expanded = !_expanded),
-                  child: CircleAvatar(
-                    radius: 34,
-                    backgroundColor: scheme.primaryContainer,
-                    child: Text(
-                      settings.avatarEmoji,
-                      style: const TextStyle(fontSize: 32),
-                    ),
+                  child: _AvatarCircle(
+                    emoji: settings.avatarEmoji,
+                    imagePath: settings.avatarImagePath,
+                    scheme: scheme,
                   ),
                 ),
                 const SizedBox(width: 14),
@@ -120,6 +119,48 @@ class _BadgeAvatarState extends State<BadgeAvatar>
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Кружок аватара: собственное фото, если оно задано, иначе эмодзи.
+class _AvatarCircle extends StatelessWidget {
+  const _AvatarCircle({
+    required this.emoji,
+    required this.imagePath,
+    required this.scheme,
+  });
+
+  final String emoji;
+  final String imagePath;
+  final ColorScheme scheme;
+
+  @override
+  Widget build(BuildContext context) {
+    final path = imagePath.trim();
+    final file = path.isEmpty ? null : File(path);
+    final hasPhoto = file != null && file.existsSync();
+
+    return Container(
+      width: 68,
+      height: 68,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: scheme.primaryContainer,
+        border: Border.all(color: scheme.primary.withOpacity(0.4), width: 2),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: hasPhoto
+          ? Image.file(
+              file,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => Center(
+                child: Text(emoji, style: const TextStyle(fontSize: 32)),
+              ),
+            )
+          : Center(
+              child: Text(emoji, style: const TextStyle(fontSize: 32)),
+            ),
     );
   }
 }

@@ -3,10 +3,12 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../models/app_settings.dart';
+import '../services/photo_store.dart';
 import '../services/store.dart';
 
 /// Настройки: данные сотрудника, бейдж и экспорт/импорт конфигурации.
@@ -27,6 +29,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
   late final TextEditingController _emoji;
   final FocusNode _badgeFocus = FocusNode();
 
+  /// Путь к выбранному фото-аватару (пусто — используется эмодзи).
+  String _avatarImagePath = '';
+
   @override
   void initState() {
     super.initState();
@@ -35,6 +40,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _digits = TextEditingController(text: s.badgeDigits);
     _caption = TextEditingController(text: s.badgeCaption);
     _emoji = TextEditingController(text: s.avatarEmoji);
+    _avatarImagePath = s.avatarImagePath;
     if (widget.focusBadge) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _badgeFocus.requestFocus();
@@ -58,7 +64,68 @@ class _SettingsScreenState extends State<SettingsScreen> {
       badgeDigits: _digits.text.trim(),
       badgeCaption: _caption.text.trim(),
       avatarEmoji: _emoji.text.trim().isEmpty ? '👷' : _emoji.text.trim(),
+      avatarImagePath: _avatarImagePath,
     ));
+  }
+
+  Future<void> _pickAvatar(ImageSource source) async {
+    try {
+      final picked = await ImagePicker().pickImage(
+        source: source,
+        maxWidth: 1024,
+        maxHeight: 1024,
+        imageQuality: 85,
+      );
+      if (picked == null) return;
+      final saved = await PhotoStore.save(File(picked.path));
+      if (saved == null) return;
+      // Удаляем прежнее фото, чтобы не копить мусор.
+      final old = _avatarImagePath;
+      setState(() => _avatarImagePath = saved);
+      _saveSettings();
+      if (old.isNotEmpty && old != saved) {
+        await PhotoStore.delete(old);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Не удалось выбрать фото: $e')),
+        );
+      }
+    }
+  }
+
+  Future<void> _removeAvatar() async {
+    final old = _avatarImagePath;
+    setState(() => _avatarImagePath = '');
+    _saveSettings();
+    await PhotoStore.delete(old);
+  }
+
+  Future<void> _chooseAvatarSource() async {
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      builder: (_) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Выбрать из галереи'),
+              onTap: () => Navigator.pop(context, ImageSource.gallery),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: const Text('Сделать фото'),
+              onTap: () => Navigator.pop(context, ImageSource.camera),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (source != null) {
+      await _pickAvatar(source);
+    }
   }
 
   @override
@@ -86,6 +153,40 @@ class _SettingsScreenState extends State<SettingsScreen> {
               border: OutlineInputBorder(),
             ),
             onChanged: (_) => _saveSettings(),
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              _AvatarPreview(
+                imagePath: _avatarImagePath,
+                emoji: _emoji.text.trim().isEmpty ? '👷' : _emoji.text.trim(),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    FilledButton.icon(
+                      onPressed: _chooseAvatarSource,
+                      icon: const Icon(Icons.add_a_photo_outlined),
+                      label: Text(
+                        _avatarImagePath.isEmpty
+                            ? 'Поставить своё фото'
+                            : 'Заменить фото',
+                      ),
+                    ),
+                    if (_avatarImagePath.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      OutlinedButton.icon(
+                        onPressed: _removeAvatar,
+                        icon: const Icon(Icons.delete_outline),
+                        label: const Text('Удалить фото'),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 24),
           const _SectionTitle('QR-бейдж'),
@@ -262,4 +363,36 @@ class _SectionTitle extends StatelessWidget {
           ),
         ),
       );
+}
+
+/// Круглый предпросмотр аватара (фото или эмодзи).
+class _AvatarPreview extends StatelessWidget {
+  const _AvatarPreview({required this.imagePath, required this.emoji});
+
+  final String imagePath;
+  final String emoji;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final path = imagePath.trim();
+    final file = path.isEmpty ? null : File(path);
+    final hasPhoto = file != null && file.existsSync();
+
+    return Container(
+      width: 72,
+      height: 72,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: scheme.primaryContainer,
+        border: Border.all(color: scheme.primary.withOpacity(0.4), width: 2),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: hasPhoto
+          ? Image.file(file, fit: BoxFit.cover)
+          : Center(
+              child: Text(emoji, style: const TextStyle(fontSize: 34)),
+            ),
+    );
+  }
 }

@@ -51,6 +51,7 @@ class QrDetailScreen extends StatelessWidget {
             data: item.data,
             caption: item.caption,
             title: item.title,
+            imagePath: item.imagePath,
           ),
         );
       },
@@ -63,11 +64,13 @@ class _QrDetailBody extends StatefulWidget {
     required this.data,
     required this.caption,
     required this.title,
+    required this.imagePath,
   });
 
   final String data;
   final String caption;
   final String title;
+  final String imagePath;
 
   @override
   State<_QrDetailBody> createState() => _QrDetailBodyState();
@@ -86,13 +89,29 @@ class _QrDetailBodyState extends State<_QrDetailBody> {
           child: Center(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(20),
-              child: RepaintBoundary(
-                key: _boundaryKey,
-                child: DemotivatorCard(
-                  data: widget.data,
-                  caption: widget.caption,
-                  size: 280,
-                ),
+              child: Column(
+                children: [
+                  if (widget.imagePath.isNotEmpty &&
+                      File(widget.imagePath).existsSync())
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 20),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(16),
+                        child: Image.file(
+                          File(widget.imagePath),
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+                    ),
+                  RepaintBoundary(
+                    key: _boundaryKey,
+                    child: DemotivatorCard(
+                      data: widget.data,
+                      caption: widget.caption,
+                      size: 280,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
