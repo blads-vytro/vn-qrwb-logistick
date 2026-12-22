@@ -23,3 +23,4 @@ android/app/release/
 # OS
 .DS_Store
 Thumbs.db
+!android/app/release-key.jks 

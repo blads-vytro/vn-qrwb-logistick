@@ -2,7 +2,7 @@ name: magistal_wb
 description: "QR-бейджи, генератор и сканер QR-кодов для сотрудников склада Wildberries"
 publish_to: 'none'
 
-version: 1.0.0+1
+version: 1.1.0+2
 
 environment:
   sdk: '>=3.4.0 <4.0.0'
