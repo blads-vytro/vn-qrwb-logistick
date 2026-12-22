@@ -1,0 +1,27 @@
+name: magistal_wb
+description: "QR-бейджи, генератор и сканер QR-кодов для сотрудников склада Wildberries"
+publish_to: 'none'
+
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.4.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  qr_flutter: ^4.1.0
+  mobile_scanner: ^5.2.3
+  path_provider: ^2.1.4
+  share_plus: ^10.1.4
+  file_picker: ^8.1.6
+  collection: ^1.18.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
