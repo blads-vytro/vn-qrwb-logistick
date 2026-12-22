@@ -138,7 +138,7 @@ class Store extends ChangeNotifier {
     if (oldIndex < 0 || oldIndex >= list.length) return;
     if (newIndex > oldIndex) newIndex -= 1;
     final moved = list.removeAt(oldIndex);
-    final clamped = newIndex.clamp(0, list.length);
+    final clamped = newIndex.clamp(0, list.length).toInt();
     list.insert(clamped, moved);
     for (var i = 0; i < list.length; i++) {
       list[i].order = i;
